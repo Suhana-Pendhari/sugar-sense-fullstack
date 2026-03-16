@@ -1,0 +1,13 @@
+Nutella	3017620422003	Hazelnut spread (400g) 
+Nutella Ferrero	3017624010701	Another Nutella variant 
+Coca-Cola	5449000000996	Classic Coca-Cola
+Coca-Cola Zero	5449000131805	Sugar-free version
+KitKat	5000112545630	Chocolate wafer bar
+Oreo	7622210449283	Classic chocolate cookies
+
+
+8901058001127 -	Maggi Noodles
+8901003000106 -	Parle-G Biscuits
+8901762011459 -	Lays Chips
+8901002100504 -	Amul Butter
+8901039000011 -	Britannia Bread
