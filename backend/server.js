@@ -22,21 +22,37 @@ app.use(express.urlencoded({ extended: true }));
 
 const allowedOrigins = (process.env.FRONTEND_URL || '')
   .split(',')
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/$/, ''))
   .filter(Boolean);
 
-app.use(cors({
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  const normalized = origin.replace(/\/$/, '');
+  if (allowedOrigins.includes(normalized)) return true;
+  if (normalized.endsWith('.vercel.app')) return true;
+  if (normalized.startsWith('http://localhost:') || normalized.startsWith('http://127.0.0.1:')) return true;
+  return allowedOrigins.length === 0;
+};
+
+const corsOptions = {
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+    if (isAllowedOrigin(origin)) {
       return callback(null, true);
     }
-    return callback(new Error('Not allowed by CORS'));
+    return callback(null, false);
   },
   credentials: true,
-}));
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
 }));
 
 const uploadDir = path.join(__dirname, 'uploads');
@@ -51,6 +67,12 @@ app.use('/api/food', foodRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/scan', scanRoutes);
 
+// Compatibility if the frontend env is missing "/api"
+app.use('/auth', authRoutes);
+app.use('/food', foodRoutes);
+app.use('/user', userRoutes);
+app.use('/scan', scanRoutes);
+
 app.get('/', (req, res) => {
   res.json({ message: 'SugarSense API is running' });
 });
@@ -61,6 +83,11 @@ app.get('/health', (req, res) => {
 
 app.use((err, req, res, next) => {
   console.error(err.stack);
+  const origin = req.headers.origin;
+  if (isAllowedOrigin(origin) && origin) {
+    res.header('Access-Control-Allow-Origin', origin);
+    res.header('Access-Control-Allow-Credentials', 'true');
+  }
   res.status(err.status || 500).json({
     success: false,
     message: err.message || 'Server Error',
