@@ -123,7 +123,7 @@ const Scan = () => {
         {!scanMode && !loading && (
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
             gap: '30px',
             maxWidth: '900px',
             margin: '0 auto',
@@ -160,7 +160,7 @@ const Scan = () => {
             <BarcodeScanner
               key="camera"
               onDetected={handleBarcodeDetected}
-              onClose={() => setScanMode(null)}
+              onClose={(mode) => setScanMode(mode === 'manual' ? 'manual' : null)}
               isActive={true}
             />
           )}

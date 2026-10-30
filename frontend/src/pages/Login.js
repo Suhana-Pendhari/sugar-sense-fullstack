@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FaEnvelope, FaLock, FaGoogle, FaApple } from 'react-icons/fa';
+import { FaEnvelope, FaLock } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 
@@ -152,12 +152,9 @@ const Login = () => {
               <input type="checkbox" />
               <span style={{ color: 'var(--text-light)' }}>Remember me</span>
             </label>
-            <Link to="/forgot-password" style={{
-              color: 'var(--primary-color)',
-              textDecoration: 'none',
-            }}>
-              Forgot Password?
-            </Link>
+            <span style={{ color: 'var(--text-light)', fontSize: '14px' }}>
+              Use your registered email
+            </span>
           </div>
 
           <button

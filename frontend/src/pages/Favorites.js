@@ -95,7 +95,7 @@ const Favorites = () => {
         {favorites.length > 0 ? (
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
             gap: '20px',
           }}>
             {favorites.map((favorite) => (
@@ -188,8 +188,8 @@ const Favorites = () => {
                   fontSize: '14px',
                   color: 'var(--text-light)',
                 }}>
-                  <span>⚡ {favorite.frequency} scans</span>
-                  <span>📅 {new Date(favorite.lastUsed).toLocaleDateString()}</span>
+                  <span>⚡ {favorite.frequency || 1} scans</span>
+                  <span>📅 {favorite.lastUsed ? new Date(favorite.lastUsed).toLocaleDateString() : '—'}</span>
                 </div>
 
                 {editingNotes === favorite.barcode ? (

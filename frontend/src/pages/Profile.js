@@ -75,11 +75,7 @@ const Profile = () => {
           Your Profile
         </h1>
 
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: '300px 1fr',
-          gap: '30px',
-        }}>
+        <div className="profile-grid">
           {/* Profile Sidebar */}
           <div className="card" style={{ textAlign: 'center' }}>
             <div style={{

@@ -77,7 +77,13 @@ const Results = () => {
           brand: product.brand || '',
           category: product.category || '',
           imageUrl: product.imageUrl || '',
-          nutritionalInfo: product.nutritionalInfo || {},
+          nutritionalInfo: {
+            servingSize: product.nutritionalInfo?.servingSize || '100g',
+            calories: product.nutritionalInfo?.calories || 0,
+            totalCarbohydrates: product.nutritionalInfo?.totalCarbohydrates || 0,
+            sugars: product.nutritionalInfo?.sugars?.total ?? product.nutritionalInfo?.sugars ?? 0,
+            fiber: product.nutritionalInfo?.fiber || 0,
+          },
           classification: product.classification || 'unknown',
         });
         toast.success('Added to favorites');

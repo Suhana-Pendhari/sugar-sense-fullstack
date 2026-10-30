@@ -913,6 +913,7 @@ import { FaCloudUploadAlt, FaImage, FaTimes, FaCheck, FaSpinner, FaSearch } from
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 import { scanService } from '../../services/scanService';
+import { BrowserMultiFormatReader } from '@zxing/library';
 
 const FileUploadScanner = ({ onScanComplete, onClose }) => {
     const [files, setFiles] = useState([]);
@@ -1033,6 +1034,21 @@ const FileUploadScanner = ({ onScanComplete, onClose }) => {
         }
     };
 
+    const decodeBarcodeFromFile = async (file) => {
+        const objectUrl = URL.createObjectURL(file);
+        const reader = new BrowserMultiFormatReader();
+        try {
+            const result = await reader.decodeFromImageUrl(objectUrl);
+            return result?.getText?.() || null;
+        } catch (error) {
+            console.log('Client barcode decode failed, falling back to server:', error?.message);
+            return null;
+        } finally {
+            URL.revokeObjectURL(objectUrl);
+            reader.reset();
+        }
+    };
+
     const handleUpload = async () => {
         if (files.length === 0) {
             toast.warning('Please select at least one image');
@@ -1046,74 +1062,54 @@ const FileUploadScanner = ({ onScanComplete, onClose }) => {
             const formData = new FormData();
             
             if (files.length === 1) {
-                formData.append('barcodeImage', files[0]);
-                
-                // Step 1: Extract barcode from image
                 toast.info('Extracting barcode from image...');
-                const scanResponse = await scanFromImage(formData);
-                
-                console.log('Scan response:', scanResponse);
-                
-                if (scanResponse.success && scanResponse.data?.barcode) {
-                    const barcode = scanResponse.data.barcode;
-                    toast.success(`Barcode detected: ${barcode}`);
-                    
-                    // Step 2: Lookup product by barcode
-                    toast.info('Looking up product information...');
-                    const productResult = await lookupProductByBarcode(barcode);
-                    
-                    if (productResult.success) {
-                        toast.success('Product found!');
-                        
-                        const resultItem = {
-                            filename: files[0].name,
-                            success: true,
-                            barcode: barcode,
-                            data: productResult.data,
-                            message: 'Product found'
-                        };
-                        
-                        setResults([resultItem]);
-                        
-                        if (onScanComplete) {
-                            onScanComplete(productResult.data);
-                        }
-                    } else {
-                        // Product not found but barcode was detected
-                        toast.warning('Barcode detected but product not found in database');
-                        
-                        const resultItem = {
+                const localCode = await decodeBarcodeFromFile(files[0]);
+                let barcode = localCode;
+
+                if (!barcode) {
+                    formData.append('barcodeImage', files[0]);
+                    const scanResponse = await scanFromImage(formData);
+                    barcode = scanResponse.success ? scanResponse.data?.barcode : null;
+                    if (!barcode) {
+                        toast.error(scanResponse.message || 'No barcode detected in image');
+                        setResults([{
                             filename: files[0].name,
                             success: false,
-                            barcode: barcode,
-                            message: 'Product not found in database',
-                            data: {
-                                barcode: barcode,
-                                productName: 'Unknown Product',
-                                brand: 'Unknown Brand'
-                            }
-                        };
-                        
-                        setResults([resultItem]);
-                        
-                        // Still return the barcode info
-                        if (onScanComplete) {
-                            onScanComplete({
-                                barcode: barcode,
-                                productName: 'Unknown Product',
-                                brand: 'Unknown Brand'
-                            });
-                        }
+                            message: scanResponse.message || 'No barcode detected'
+                        }]);
+                        return;
                     }
+                }
+
+                toast.success(`Barcode detected: ${barcode}`);
+                toast.info('Looking up product information...');
+                const productResult = await lookupProductByBarcode(barcode);
+
+                if (productResult.success) {
+                    toast.success('Product found!');
+                    setResults([{
+                        filename: files[0].name,
+                        success: true,
+                        barcode,
+                        data: productResult.data,
+                        message: 'Product found'
+                    }]);
+                    if (onScanComplete) onScanComplete(productResult.data);
                 } else {
-                    // No barcode detected
-                    toast.error(scanResponse.message || 'No barcode detected in image');
-                    
+                    toast.warning('Barcode detected but product not found in database');
+                    const fallback = {
+                        barcode,
+                        productName: 'Unknown Product',
+                        brand: 'Unknown Brand'
+                    };
                     setResults([{
                         filename: files[0].name,
                         success: false,
-                        message: scanResponse.message || 'No barcode detected'
+                        barcode,
+                        message: 'Product not found in database',
+                        data: fallback
                     }]);
+                    if (onScanComplete) onScanComplete(fallback);
                 }
             } else {
                 // Multiple files

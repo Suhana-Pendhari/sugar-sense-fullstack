@@ -3,12 +3,11 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FaAppleAlt, FaHeartbeat, FaMobileAlt, FaShieldAlt } from 'react-icons/fa';
 
-// Import images (you'll need to add these images to your project)
-import heroImage from '../assets/images/hero-diabetes-app.jpg';
-import scanImage from '../assets/images/scan-barcode.jpg';
-import analysisImage from '../assets/images/food-analysis.jpg';
-import choicesImage from '../assets/images/healthy-choices.jpg';
-import fruitsImage from '../assets/images/fresh-fruits.jpg';
+const heroImage = 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=1600';
+const scanImage = 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=400';
+const analysisImage = 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=400';
+const choicesImage = 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400';
+const fruitsImage = 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=800';
 
 const Home = () => {
   const features = [
@@ -42,7 +41,7 @@ const Home = () => {
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         color: 'white',
-        padding: '100px 20px',
+        padding: '72px 16px',
         textAlign: 'center',
         position: 'relative',
       }}>
@@ -64,13 +63,13 @@ const Home = () => {
             animate={{ scale: 1 }}
             transition={{ duration: 0.5, delay: 0.3 }}
           />
-          <h1 style={{ fontSize: '3rem', marginBottom: '20px' }}>
+          <h1 className="hero-title" style={{ marginBottom: '20px' }}>
             Welcome to SugarSense
           </h1>
-          <p style={{ fontSize: '1.2rem', marginBottom: '30px', maxWidth: '600px', margin: '0 auto 30px' }}>
+          <p style={{ fontSize: '1.1rem', marginBottom: '30px', maxWidth: '600px', margin: '0 auto 30px' }}>
             Your Personal Dietary Decision Support System for Better Diabetes Management
           </p>
-          <div style={{ display: 'flex', gap: '20px', justifyContent: 'center' }}>
+          <div className="hero-actions">
             <Link to="/scan" className="btn btn-primary" style={{ backgroundColor: 'white', color: 'var(--primary-color)' }}>
               Start Scanning
             </Link>
@@ -84,13 +83,7 @@ const Home = () => {
       {/* Features Section with Image */}
       <section className="features-section" style={{ padding: '80px 20px' }}>
         <div className="container">
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '50px',
-            alignItems: 'center',
-            marginBottom: '50px'
-          }}>
+          <div className="two-col" style={{ marginBottom: '50px' }}>
             <motion.div
               initial={{ opacity: 0, x: -50 }}
               whileInView={{ opacity: 1, x: 0 }}
@@ -166,7 +159,7 @@ const Home = () => {
           </p>
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
             gap: '30px',
           }}>
             {/* Step 1 */}
@@ -329,7 +322,7 @@ const Home = () => {
       <section className="stats-section" style={{
         background: `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)), url(https://images.unsplash.com/photo-1505576399279-565b52d4ac71?w=1200)`,
         backgroundSize: 'cover',
-        backgroundAttachment: 'fixed',
+        backgroundAttachment: 'scroll',
         backgroundPosition: 'center',
         color: 'white',
         padding: '80px 20px',

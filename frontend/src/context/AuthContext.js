@@ -38,6 +38,7 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('token', response.token);
         return { success: true };
       }
+      return { success: false, error: response.message || 'Login failed' };
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed');
       return { success: false, error: err.response?.data?.message };
@@ -55,6 +56,7 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('token', response.token);
         return { success: true };
       }
+      return { success: false, error: response.message || 'Registration failed' };
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed');
       return { success: false, error: err.response?.data?.message };

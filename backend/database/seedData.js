@@ -1,13 +1,12 @@
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
 const dotenv = require('dotenv');
 
 dotenv.config();
 
-// Import models
 const User = require('../models/User');
 const FoodScan = require('../models/FoodScan');
 const Favorite = require('../models/Favorite');
+const FoodDatabase = require('../models/FoodDatabase');
 
 // Sample data
 const sampleUsers = [
@@ -97,10 +96,7 @@ const sampleFoods = [
 ];
 
 // Connect to MongoDB
-mongoose.connect(process.env.MONGODB_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-});
+mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/sugarsense');
 
 const seedDatabase = async () => {
   try {
@@ -108,26 +104,25 @@ const seedDatabase = async () => {
     await User.deleteMany({});
     await FoodScan.deleteMany({});
     await Favorite.deleteMany({});
+    await FoodDatabase.deleteMany({});
 
     console.log('Cleared existing data');
 
-    // Create users
     const createdUsers = [];
     for (const userData of sampleUsers) {
-      const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(userData.password, salt);
-      
-      const user = await User.create({
-        ...userData,
-        password: hashedPassword,
-      });
+      const user = await User.create(userData);
       createdUsers.push(user);
     }
 
     console.log(`Created ${createdUsers.length} users`);
 
-    // Create food scans for first user
     for (const food of sampleFoods) {
+      await FoodDatabase.findOneAndUpdate(
+        { barcode: food.barcode },
+        { ...food, dataSource: 'manual' },
+        { upsert: true, new: true }
+      );
+
       await FoodScan.create({
         user: createdUsers[0]._id,
         ...food,
@@ -137,10 +132,20 @@ const seedDatabase = async () => {
 
     console.log(`Created ${sampleFoods.length} food scans`);
 
-    // Add favorites for first user
     const favorites = sampleFoods.slice(0, 2).map(food => ({
       user: createdUsers[0]._id,
-      ...food,
+      barcode: food.barcode,
+      productName: food.productName,
+      brand: food.brand,
+      category: food.category,
+      classification: food.classification,
+      nutritionalInfo: {
+        servingSize: food.nutritionalInfo.servingSize,
+        calories: food.nutritionalInfo.calories,
+        totalCarbohydrates: food.nutritionalInfo.totalCarbohydrates,
+        sugars: food.nutritionalInfo.sugars?.total || 0,
+        fiber: food.nutritionalInfo.fiber || 0,
+      },
       frequency: Math.floor(Math.random() * 10) + 1,
       lastUsed: new Date(),
     }));

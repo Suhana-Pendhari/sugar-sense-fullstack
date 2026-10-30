@@ -5,8 +5,8 @@ const User = require('../models/User');
 
 // Generate JWT Token
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRE,
+  return jwt.sign({ id }, process.env.JWT_SECRET || 'sugarsense_dev_secret', {
+    expiresIn: process.env.JWT_EXPIRE || '7d',
   });
 };
 

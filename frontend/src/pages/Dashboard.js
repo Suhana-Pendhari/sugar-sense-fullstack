@@ -203,12 +203,7 @@ const Dashboard = () => {
         </div>
 
         {/* Charts */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))',
-          gap: '30px',
-          marginBottom: '40px',
-        }}>
+        <div className="chart-grid" style={{ marginBottom: '40px' }}>
           <div className="card">
             <h3 style={{ marginBottom: '20px' }}>Weekly Scan Trends</h3>
             <div style={{ height: '300px' }}>
@@ -218,10 +213,14 @@ const Dashboard = () => {
 
           <div className="card">
             <h3 style={{ marginBottom: '20px' }}>Food Choices Distribution</h3>
-            <div style={{ height: '300px', display: 'flex', justifyContent: 'center' }}>
-              <div style={{ width: '300px' }}>
-                <Doughnut data={doughnutData} options={chartOptions} />
-              </div>
+            <div style={{ height: '300px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+              {stats.totalScans === 0 ? (
+                <p style={{ color: 'var(--text-light)' }}>No scan data yet. Charts will appear after you scan foods.</p>
+              ) : (
+                <div style={{ width: '300px' }}>
+                  <Doughnut data={doughnutData} options={chartOptions} />
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -230,7 +229,7 @@ const Dashboard = () => {
         <div className="card">
           <h3 style={{ marginBottom: '20px' }}>Recent Scans</h3>
           {stats.recentScans.length > 0 ? (
-            <div style={{ overflowX: 'auto' }}>
+            <div className="table-wrap">
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ borderBottom: '2px solid #eee' }}>
@@ -266,7 +265,7 @@ const Dashboard = () => {
                           fontSize: '12px',
                           fontWeight: '600',
                         }}>
-                          {scan.classification.toUpperCase()}
+                          {scan.classification ? scan.classification.toUpperCase() : 'UNKNOWN'}
                         </span>
                       </td>
                       <td style={{ padding: '12px' }}>

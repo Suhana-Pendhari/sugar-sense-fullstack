@@ -1,200 +1,89 @@
 const fs = require('fs');
-const path = require('path');
-const { createWorker } = require('tesseract.js');
 const sharp = require('sharp');
-const { exec } = require('child_process');
-const util = require('util');
-const execPromise = util.promisify(exec);
+const {
+  MultiFormatReader,
+  BarcodeFormat,
+  DecodeHintType,
+  RGBLuminanceSource,
+  BinaryBitmap,
+  HybridBinarizer,
+} = require('@zxing/library');
+
+function createReader() {
+  const hints = new Map();
+  hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+    BarcodeFormat.EAN_13,
+    BarcodeFormat.EAN_8,
+    BarcodeFormat.UPC_A,
+    BarcodeFormat.UPC_E,
+    BarcodeFormat.CODE_128,
+    BarcodeFormat.CODE_39,
+    BarcodeFormat.QR_CODE,
+    BarcodeFormat.ITF,
+  ]);
+  hints.set(DecodeHintType.TRY_HARDER, true);
+
+  const reader = new MultiFormatReader();
+  reader.setHints(hints);
+  return reader;
+}
+
+function decodeFromRaw(data, width, height) {
+  const luminance = new Uint8ClampedArray(data);
+  const source = new RGBLuminanceSource(luminance, width, height);
+  const bitmap = new BinaryBitmap(new HybridBinarizer(source));
+  const reader = createReader();
+  const result = reader.decode(bitmap);
+  return result ? result.getText() : null;
+}
+
+async function decodeBufferAttempts(imageBuffer) {
+  const variants = [
+    (img) => img.greyscale().normalize().sharpen(),
+    (img) => img.greyscale().normalize().resize({ width: 1200, withoutEnlargement: false }),
+    (img) => img.greyscale().threshold(140),
+    (img) => img.rotate(90).greyscale().normalize(),
+    (img) => img.rotate(180).greyscale().normalize(),
+    (img) => img.rotate(270).greyscale().normalize(),
+  ];
+
+  for (const apply of variants) {
+    try {
+      const { data, info } = await apply(sharp(imageBuffer))
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+
+      const code = decodeFromRaw(data, info.width, info.height);
+      if (code) return code;
+    } catch (err) {
+      // Try the next image variant
+    }
+  }
+
+  return null;
+}
 
 class BarcodeDecoder {
-    constructor() {
-        this.worker = null;
+  async decodeBarcode(imagePath) {
+    try {
+      const imageBuffer = fs.readFileSync(imagePath);
+      const code = await decodeBufferAttempts(imageBuffer);
+      const barcodes = code ? [String(code).trim()] : [];
+
+      return {
+        success: barcodes.length > 0,
+        barcodes,
+        message: barcodes.length > 0 ? 'Barcode detected' : 'No barcode found',
+      };
+    } catch (error) {
+      console.error('Error decoding barcode:', error.message);
+      return {
+        success: false,
+        barcodes: [],
+        message: error.message,
+      };
     }
-
-    // Initialize Tesseract worker
-    async initWorker() {
-        if (!this.worker) {
-            this.worker = await createWorker('eng');
-        }
-        return this.worker;
-    }
-
-    // Decode barcode from image using multiple methods
-    async decodeBarcode(imagePath) {
-        try {
-            console.log('Decoding barcode from:', imagePath);
-            
-            // Try multiple methods
-            const results = await Promise.allSettled([
-                this.decodeWithZBar(imagePath),
-                this.decodeWithTesseract(imagePath),
-                this.decodeWithSharp(imagePath),
-                this.decodeWithMultipleAngles(imagePath)
-            ]);
-
-            // Collect all successful results
-            const barcodes = results
-                .filter(result => result.status === 'fulfilled' && result.value)
-                .map(result => result.value)
-                .flat();
-
-            // Remove duplicates and invalid barcodes
-            const uniqueBarcodes = [...new Set(barcodes)]
-                .filter(code => code && code.length >= 8 && code.length <= 14 && /^\d+$/.test(code));
-
-            console.log('Found barcodes:', uniqueBarcodes);
-
-            return {
-                success: uniqueBarcodes.length > 0,
-                barcodes: uniqueBarcodes,
-                message: uniqueBarcodes.length > 0 ? 'Barcode detected' : 'No barcode found'
-            };
-        } catch (error) {
-            console.error('Error decoding barcode:', error);
-            return {
-                success: false,
-                barcodes: [],
-                message: error.message
-            };
-        }
-    }
-
-    // Method 1: Using ZBar (if installed)
-    async decodeWithZBar(imagePath) {
-        try {
-            // Check if zbarimg is available
-            const { stdout, stderr } = await execPromise(`zbarimg --quiet --raw "${imagePath}"`);
-            if (stdout) {
-                const codes = stdout.split('\n').filter(line => line.trim());
-                return codes.map(code => code.replace(/^[A-Z]+:/, '').trim());
-            }
-            return [];
-        } catch (error) {
-            // ZBar not available or no barcode found
-            return [];
-        }
-    }
-
-    // Method 2: Using Tesseract OCR
-    async decodeWithTesseract(imagePath) {
-        try {
-            await this.initWorker();
-            
-            // Preprocess image for better OCR
-            const processedPath = await this.preprocessImage(imagePath);
-            
-            const { data: { text } } = await this.worker.recognize(processedPath);
-            
-            // Clean up temp file
-            if (processedPath !== imagePath) {
-                fs.unlinkSync(processedPath);
-            }
-
-            // Extract potential barcodes from text
-            const barcodes = this.extractBarcodesFromText(text);
-            return barcodes;
-        } catch (error) {
-            console.error('Tesseract error:', error);
-            return [];
-        }
-    }
-
-    // Method 3: Using Sharp for image analysis
-    async decodeWithSharp(imagePath) {
-        try {
-            const metadata = await sharp(imagePath).metadata();
-            
-            // Enhance image for better barcode detection
-            const enhancedPath = imagePath.replace(/\.\w+$/, '-enhanced$&');
-            
-            await sharp(imagePath)
-                .grayscale()
-                .normalize()
-                .sharpen()
-                .toFile(enhancedPath);
-
-            // Try to read with Tesseract on enhanced image
-            await this.initWorker();
-            const { data: { text } } = await this.worker.recognize(enhancedPath);
-            
-            fs.unlinkSync(enhancedPath);
-            
-            return this.extractBarcodesFromText(text);
-        } catch (error) {
-            console.error('Sharp processing error:', error);
-            return [];
-        }
-    }
-
-    // Method 4: Try multiple angles
-    async decodeWithMultipleAngles(imagePath) {
-        try {
-            const angles = [0, 90, 180, 270];
-            const allBarcodes = [];
-
-            for (const angle of angles) {
-                const rotatedPath = imagePath.replace(/\.\w+$/, `-rotated-${angle}$&`);
-                
-                await sharp(imagePath)
-                    .rotate(angle)
-                    .toFile(rotatedPath);
-
-                const barcodes = await this.decodeWithTesseract(rotatedPath);
-                allBarcodes.push(...barcodes);
-                
-                fs.unlinkSync(rotatedPath);
-            }
-
-            return allBarcodes;
-        } catch (error) {
-            console.error('Angle processing error:', error);
-            return [];
-        }
-    }
-
-    // Preprocess image for better OCR
-    async preprocessImage(imagePath) {
-        const outputPath = imagePath.replace(/\.\w+$/, '-processed$&');
-        
-        await sharp(imagePath)
-            .grayscale()
-            .normalize()
-            .median(3) // Reduce noise
-            .threshold(128) // Binary threshold
-            .toFile(outputPath);
-        
-        return outputPath;
-    }
-
-    // Extract barcodes from OCR text
-    extractBarcodesFromText(text) {
-        // Common barcode patterns
-        const patterns = [
-            /\b\d{13}\b/g,  // EAN-13
-            /\b\d{12}\b/g,  // UPC-A
-            /\b\d{8}\b/g,   // EAN-8
-            /\b\d{14}\b/g,  // GTIN-14
-            /\b\d{10}\b/g,  // Some UPC variants
-        ];
-
-        const barcodes = [];
-        patterns.forEach(pattern => {
-            const matches = text.match(pattern);
-            if (matches) {
-                barcodes.push(...matches);
-            }
-        });
-
-        return barcodes;
-    }
-
-    // Clean up resources
-    async cleanup() {
-        if (this.worker) {
-            await this.worker.terminate();
-            this.worker = null;
-        }
-    }
+  }
 }
 
 module.exports = new BarcodeDecoder();

@@ -818,8 +818,8 @@ const FoodScan = require('../models/FoodScan');
 const FoodDatabase = require('../models/FoodDatabase');
 const Favorite = require('../models/Favorite');
 const fs = require('fs');
-const path = require('path');
-const { MultiFormatReader, BarcodeFormat } = require('@zxing/library');
+const barcodeDecoder = require('../utils/barcodeDecoder');
+const databaseConnector = require('../utils/databaseConnector');
 
 // @desc    Scan barcode from uploaded image
 // @route   POST /api/scan/upload
@@ -836,84 +836,42 @@ exports.scanFromImage = async (req, res) => {
         }
 
         imagePath = req.file.path;
-        console.log('🔍 Processing uploaded image:', imagePath);
+        const decodeResult = await barcodeDecoder.decodeBarcode(imagePath);
 
-        // Read the image file
-        const imageBuffer = fs.readFileSync(imagePath);
-        
-        // Create barcode reader
-        const reader = new MultiFormatReader();
-        
-        // Set possible formats
-        const formats = [
-            BarcodeFormat.EAN_13,
-            BarcodeFormat.EAN_8,
-            BarcodeFormat.UPC_A,
-            BarcodeFormat.UPC_E,
-            BarcodeFormat.CODE_39,
-            BarcodeFormat.CODE_128,
-            BarcodeFormat.ITF,
-            BarcodeFormat.QR_CODE
-        ];
-        
-        console.log('Attempting to decode barcode...');
-        
-        // Convert buffer to Uint8ClampedArray for ZXing
-        const uint8Array = new Uint8ClampedArray(imageBuffer);
-        
-        // Try to decode with multiple attempts and different dimensions
-        let result = null;
-        let lastError = null;
-        
-        // Try with different dimensions
-        const dimensions = [
-            { width: 800, height: 600 },
-            { width: 640, height: 480 },
-            { width: 1024, height: 768 },
-            { width: 1280, height: 720 }
-        ];
-        
-        for (const dim of dimensions) {
-            try {
-                result = await reader.decode(uint8Array, imageBuffer.length, dim.width, dim.height);
-                if (result && result.getText()) {
-                    console.log(`✅ Decoded with dimensions ${dim.width}x${dim.height}`);
-                    break;
-                }
-            } catch (err) {
-                lastError = err;
-                // Continue to next dimension
-            }
+        if (fs.existsSync(imagePath)) {
+            fs.unlinkSync(imagePath);
         }
-        
-        if (result && result.getText()) {
-            const barcode = result.getText();
-            console.log('✅ Barcode detected:', barcode);
-            console.log('   Format:', result.getBarcodeFormat ? result.getBarcodeFormat().toString() : 'Unknown');
-            
-            // Clean up uploaded file
-            if (fs.existsSync(imagePath)) {
-                fs.unlinkSync(imagePath);
-                console.log('📁 Cleaned up temporary file');
-            }
 
-            // Try to find the product in database
-            let product = await FoodDatabase.findOne({ barcode });
-            
-            return res.json({
-                success: true,
-                message: 'Barcode detected successfully',
-                data: {
-                    barcode: barcode,
-                    source: 'image_upload',
-                    format: result.getBarcodeFormat ? result.getBarcodeFormat().toString() : 'unknown',
-                    productFound: !!product,
-                    product: product || null
-                }
+        if (!decodeResult.success || !decodeResult.barcodes.length) {
+            return res.status(400).json({
+                success: false,
+                message: 'Could not detect barcode in image',
+                tips: [
+                    'Make sure the barcode is clearly visible',
+                    'Ensure good lighting',
+                    'Avoid glare and shadows',
+                    'The barcode should be in focus',
+                    'Try cropping the image to focus on the barcode'
+                ]
             });
-        } else {
-            throw new Error('No barcode found in image. Last error: ' + (lastError ? lastError.message : 'Unknown'));
         }
+
+        const barcode = decodeResult.barcodes[0];
+        let product = await FoodDatabase.findOne({ barcode });
+        if (!product) {
+            product = await databaseConnector.getProductData(barcode, ['openfoodfacts']);
+        }
+
+        return res.json({
+            success: true,
+            message: 'Barcode detected successfully',
+            data: {
+                barcode,
+                source: 'image_upload',
+                productFound: !!product,
+                product: product || null
+            }
+        });
 
     } catch (error) {
         console.error('❌ Error in scanFromImage:', error.message);
@@ -959,55 +917,26 @@ exports.scanMultipleImages = async (req, res) => {
 
         for (const file of req.files) {
             try {
-                console.log(`Processing file: ${file.originalname}`);
-                const imageBuffer = fs.readFileSync(file.path);
-                
-                const reader = new MultiFormatReader();
-                const uint8Array = new Uint8ClampedArray(imageBuffer);
-                
-                let result = null;
-                let lastError = null;
-                
-                // Try different dimensions
-                const dimensions = [
-                    { width: 800, height: 600 },
-                    { width: 640, height: 480 },
-                    { width: 1024, height: 768 }
-                ];
-                
-                for (const dim of dimensions) {
-                    try {
-                        result = await reader.decode(uint8Array, imageBuffer.length, dim.width, dim.height);
-                        if (result && result.getText()) {
-                            break;
-                        }
-                    } catch (err) {
-                        lastError = err;
+                const decodeResult = await barcodeDecoder.decodeBarcode(file.path);
+                if (decodeResult.success && decodeResult.barcodes.length) {
+                    const barcode = decodeResult.barcodes[0];
+                    let product = await FoodDatabase.findOne({ barcode });
+                    if (!product) {
+                        product = await databaseConnector.getProductData(barcode, ['openfoodfacts']);
                     }
-                }
-                
-                if (result && result.getText()) {
-                    const barcode = result.getText();
-                    console.log(`✅ Barcode detected in ${file.originalname}: ${barcode}`);
-                    
-                    // Try to find the product
-                    const product = await FoodDatabase.findOne({ barcode });
-                    
+
                     results.push({
                         filename: file.originalname,
                         success: true,
-                        barcode: barcode,
-                        format: result.getBarcodeFormat ? result.getBarcodeFormat().toString() : 'unknown',
+                        barcode,
                         productFound: !!product,
                         product: product || null
                     });
                 } else {
-                    console.log(`❌ No barcode detected in ${file.originalname}`);
                     results.push({
                         filename: file.originalname,
                         success: false,
-                        message: 'No barcode detected',
-                        error: lastError ? lastError.message : 'Unknown error'
+                        message: 'No barcode detected'
                     });
                 }
             } catch (error) {
@@ -1074,10 +1003,10 @@ exports.scanBarcode = async (req, res) => {
             });
         }
 
-        console.log('🔍 Looking up barcode:', barcode);
-        
-        // Try to find in database
         let product = await FoodDatabase.findOne({ barcode });
+        if (!product) {
+            product = await databaseConnector.getProductData(barcode, ['openfoodfacts']);
+        }
         
         if (!product) {
             return res.status(404).json({
@@ -1115,10 +1044,10 @@ exports.manualEntry = async (req, res) => {
             });
         }
 
-        console.log('📝 Manual entry for barcode:', barcode);
-        
-        // Try to find in database
         let product = await FoodDatabase.findOne({ barcode });
+        if (!product) {
+            product = await databaseConnector.getProductData(barcode, ['openfoodfacts']);
+        }
         
         if (!product) {
             return res.status(404).json({

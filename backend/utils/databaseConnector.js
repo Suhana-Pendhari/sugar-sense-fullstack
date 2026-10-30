@@ -226,19 +226,51 @@ class DatabaseConnector {
         }
       },
       '8901234567890': {
-        productName: 'Sample Product',
-        brand: 'Sample Brand',
-        category: 'General',
+        productName: 'Whole Wheat Bread',
+        brand: 'Local Bakery',
+        category: 'Bakery',
         imageUrl: null,
         nutritionalInfo: {
-          servingSize: '100g',
-          calories: 100,
-          totalCarbohydrates: 20,
-          sugars: { total: 5, added: 2 },
-          fiber: 3,
+          servingSize: '1 slice (40g)',
+          calories: 120,
+          totalCarbohydrates: 22,
+          sugars: { total: 3, added: 1 },
+          fiber: 4,
           protein: 5,
-          fat: { total: 5, saturated: 1 },
-          sodium: 100
+          fat: { total: 2, saturated: 0.5 },
+          sodium: 180
+        }
+      },
+      '8901234567891': {
+        productName: 'Cola Soft Drink',
+        brand: 'Popular Brand',
+        category: 'Beverages',
+        imageUrl: null,
+        nutritionalInfo: {
+          servingSize: '1 can (355ml)',
+          calories: 150,
+          totalCarbohydrates: 39,
+          sugars: { total: 39, added: 39 },
+          fiber: 0,
+          protein: 0,
+          fat: { total: 0, saturated: 0 },
+          sodium: 15
+        }
+      },
+      '8901234567892': {
+        productName: 'Greek Yogurt',
+        brand: 'Dairy Farm',
+        category: 'Dairy',
+        imageUrl: null,
+        nutritionalInfo: {
+          servingSize: '1 cup (200g)',
+          calories: 150,
+          totalCarbohydrates: 9,
+          sugars: { total: 7, added: 0 },
+          fiber: 0,
+          protein: 15,
+          fat: { total: 5, saturated: 3 },
+          sodium: 50
         }
       }
     };
@@ -371,7 +403,7 @@ class DatabaseConnector {
       const fallbackData = {
         ...this.localFallback[barcode],
         barcode: barcode,
-        dataSource: 'fallback',
+        dataSource: 'manual',
         lastUpdated: new Date(),
       };
       await this.saveToDatabase(fallbackData);

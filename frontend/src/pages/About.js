@@ -49,7 +49,7 @@ const About = () => {
           transition={{ duration: 0.8 }}
           className="container"
         >
-          <h1 style={{ fontSize: '3rem', marginBottom: '20px' }}>About SugarSense</h1>
+          <h1 className="hero-title" style={{ marginBottom: '20px' }}>About SugarSense</h1>
           <p style={{ fontSize: '1.2rem', maxWidth: '800px', margin: '0 auto' }}>
             A Web-Based Dietary Decision Support System for Diabetic Individuals
           </p>

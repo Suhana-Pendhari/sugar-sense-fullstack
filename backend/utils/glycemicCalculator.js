@@ -71,7 +71,10 @@ class GlycemicCalculator {
   }
 
   estimateFromNutrition(nutritionalInfo, category) {
-    const { totalCarbohydrates = 0, sugars = 0, fiber = 0 } = nutritionalInfo;
+    const totalCarbohydrates = nutritionalInfo?.totalCarbohydrates || 0;
+    const sugarsRaw = nutritionalInfo?.sugars;
+    const sugars = typeof sugarsRaw === 'object' ? (sugarsRaw.total || 0) : (sugarsRaw || 0);
+    const fiber = nutritionalInfo?.fiber || 0;
     
     // Calculate carbohydrate quality score
     const sugarRatio = totalCarbohydrates > 0 ? sugars / totalCarbohydrates : 0;

@@ -26,7 +26,8 @@ const favoriteSchema = new mongoose.Schema({
   },
   classification: {
     type: String,
-    enum: ['green', 'yellow', 'red'],
+    enum: ['green', 'yellow', 'red', 'unknown'],
+    default: 'unknown',
   },
   notes: String,
   frequency: {

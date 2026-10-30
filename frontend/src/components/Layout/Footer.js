@@ -15,7 +15,7 @@ const Footer = () => {
       <div className="container">
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
           gap: '40px',
           marginBottom: '40px',
         }}>
@@ -67,10 +67,10 @@ const Footer = () => {
           <div>
             <h4 style={{ marginBottom: '20px', color: 'white' }}>Resources</h4>
             <ul style={{ listStyle: 'none', padding: 0 }}>
-              {['Diabetes Guide', 'Nutrition Tips', 'FAQ', 'Contact Us'].map(resource => (
+              {['About', 'Scan', 'Dashboard', 'Favorites'].map(resource => (
                 <li key={resource} style={{ marginBottom: '10px' }}>
                   <Link 
-                    to={`/${resource.toLowerCase().replace(' ', '-')}`}
+                    to={resource === 'About' ? '/about' : `/${resource.toLowerCase()}`}
                     style={{ 
                       color: 'white', 
                       opacity: 0.8, 

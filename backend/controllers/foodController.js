@@ -6,115 +6,22 @@ const databaseConnector = require('../utils/databaseConnector');
 const nutritionClassifier = require('../utils/nutritionClassifier');
 const glycemicCalculator = require('../utils/glycemicCalculator');
 
-// @desc    Get food info by barcode from Open Food Facts
-// @route   GET /api/food/barcode/:barcode
-// @access  Private
-// @desc    Get food info by barcode from Open Food Facts
-// @route   GET /api/food/barcode/:barcode
-// @access  Private
-exports.getFoodByBarcode = async (req, res) => {
-  try {
-    const { barcode } = req.params;
-    
-    if (!barcode) {
-      return res.status(400).json({ success: false, message: 'Barcode is required' });
-    }
+function normalizeClassification(value) {
+  return ['green', 'yellow', 'red'].includes(value) ? value : 'green';
+}
 
-    console.log(`🔍 Fetching product with barcode: ${barcode}`);
-
-    // Try to get from database first
-    let productData = await FoodDatabase.findOne({ barcode });
-    
-    if (!productData) {
-      // If not in database, try Open Food Facts
-      productData = await databaseConnector.getProductData(barcode, ['openfoodfacts']);
-    }
-
-    if (!productData) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Product not found in database' 
-      });
-    }
-
-    console.log('✅ Product retrieved successfully:', productData.productName);
-
-    // Convert to plain object and remove _id if present in nutritionalInfo
-    const productObj = productData.toObject ? productData.toObject() : { ...productData };
-    
-    // Ensure nutritionalInfo has the correct structure
-    if (!productObj.nutritionalInfo) {
-      productObj.nutritionalInfo = {
-        sugars: { total: 0, added: 0 },
-        fat: { total: 0, saturated: 0 }
-      };
-    }
-
-    // Classify the food
-    const classification = nutritionClassifier.classifyFood({
-      totalSugars: productObj.nutritionalInfo?.sugars?.total || 0,
-      addedSugars: productObj.nutritionalInfo?.sugars?.added || 0,
-      totalCarbohydrates: productObj.nutritionalInfo?.totalCarbohydrates || 0,
-      fiber: productObj.nutritionalInfo?.fiber || 0,
-    });
-
-    // Calculate glycemic impact
-    const glycemicIndex = glycemicCalculator.estimateGlycemicIndex(
-      productObj.productName,
-      productObj.category,
-      productObj.nutritionalInfo
-    );
-
-    const glycemicLoad = glycemicCalculator.calculateGlycemicLoad(
-      glycemicIndex.value,
-      productObj.nutritionalInfo?.totalCarbohydrates || 0,
-      100
-    );
-
-    // Prepare response data without any _id fields
-    const enrichedData = {
-      barcode: productObj.barcode,
-      productName: productObj.productName,
-      brand: productObj.brand,
-      category: productObj.category,
-      imageUrl: productObj.imageUrl,
-      nutritionalInfo: productObj.nutritionalInfo,
-      glycemicAnalysis: {
-        glycemicIndex,
-        glycemicLoad: parseFloat(glycemicLoad.toFixed(1)),
-        interpretation: glycemicCalculator.interpretGlycemicLoad(glycemicLoad),
-        recommendation: glycemicCalculator.getRecommendation(
-          glycemicIndex.value, 
-          glycemicLoad
-        ),
-      },
-      classification: classification.classification,
-      servingRecommendation: classification.safeServing,
-      analysis: classification.analysis,
-    };
-
-    return res.json({ 
-      success: true, 
-      data: enrichedData
-    });
-
-  } catch (error) {
-    console.error('getFoodByBarcode error:', error);
-    return res.status(500).json({ 
-      success: false, 
-      message: 'Server error', 
-      error: error.message 
-    });
-  }
-};
-
+function flattenSugars(sugars) {
+  if (sugars == null) return 0;
+  if (typeof sugars === 'object') return sugars.total || 0;
+  return sugars;
+}
 
 function buildAnalysisFields(productData) {
   const nutritionalInfo = productData?.nutritionalInfo || {};
   const sugars = nutritionalInfo?.sugars || {};
 
   const classification = nutritionClassifier.classifyFood({
-    totalSugars: sugars.total || 0,
+    totalSugars: sugars.total || flattenSugars(sugars) || 0,
     addedSugars: sugars.added || 0,
     totalCarbohydrates: nutritionalInfo.totalCarbohydrates || 0,
     fiber: nutritionalInfo.fiber || 0,
@@ -125,7 +32,7 @@ function buildAnalysisFields(productData) {
     productData?.category,
     {
       totalCarbohydrates: nutritionalInfo.totalCarbohydrates || 0,
-      sugars: sugars.total || 0,
+      sugars: sugars.total || flattenSugars(sugars) || 0,
       fiber: nutritionalInfo.fiber || 0,
     }
   );
@@ -149,6 +56,66 @@ function buildAnalysisFields(productData) {
   };
 }
 
+function sanitizeScanPayload(body, userId) {
+  const nutritionalInfo = body.nutritionalInfo || {};
+  const analysis = body.classification ? { classification: body.classification, servingRecommendation: body.servingRecommendation } : buildAnalysisFields(body);
+
+  return {
+    user: userId,
+    barcode: String(body.barcode),
+    productName: body.productName || 'Unknown Product',
+    brand: body.brand || '',
+    category: body.category || '',
+    imageUrl: body.imageUrl || '',
+    nutritionalInfo: {
+      servingSize: nutritionalInfo.servingSize || '100g',
+      servingWeight: nutritionalInfo.servingWeight || 100,
+      calories: nutritionalInfo.calories || 0,
+      totalCarbohydrates: nutritionalInfo.totalCarbohydrates || 0,
+      sugars: {
+        total: flattenSugars(nutritionalInfo.sugars),
+        added: nutritionalInfo.sugars?.added || 0,
+      },
+      fiber: nutritionalInfo.fiber || 0,
+      protein: nutritionalInfo.protein || 0,
+      fat: {
+        total: nutritionalInfo.fat?.total || 0,
+        saturated: nutritionalInfo.fat?.saturated || 0,
+        trans: nutritionalInfo.fat?.trans || 0,
+      },
+      sodium: nutritionalInfo.sodium || 0,
+    },
+    glycemicAnalysis: body.glycemicAnalysis,
+    classification: normalizeClassification(analysis.classification || body.classification),
+    servingRecommendation: body.servingRecommendation || analysis.servingRecommendation,
+    scannedAt: new Date(),
+  };
+}
+
+function sanitizeFavoritePayload(body) {
+  const nutritionalInfo = body.nutritionalInfo || {};
+  return {
+    barcode: String(body.barcode),
+    productName: body.productName || 'Unknown Product',
+    brand: body.brand || '',
+    category: body.category || '',
+    imageUrl: body.imageUrl || '',
+    nutritionalInfo: {
+      servingSize: nutritionalInfo.servingSize || '100g',
+      calories: nutritionalInfo.calories || 0,
+      totalCarbohydrates: nutritionalInfo.totalCarbohydrates || 0,
+      sugars: flattenSugars(nutritionalInfo.sugars),
+      fiber: nutritionalInfo.fiber || 0,
+    },
+    classification: ['green', 'yellow', 'red'].includes(body.classification)
+      ? body.classification
+      : 'unknown',
+  };
+}
+
+// @desc    Get food info by barcode
+// @route   GET /api/food/barcode/:barcode
+// @access  Private
 exports.getFoodByBarcode = async (req, res) => {
   try {
     const { barcode } = req.params;
@@ -156,10 +123,9 @@ exports.getFoodByBarcode = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Barcode is required' });
     }
 
-    // Try cache first
     let product = await FoodDatabase.findOne({ barcode });
     if (!product) {
-      product = await databaseConnector.getProductData(barcode, ['openfoodfacts', 'usda']);
+      product = await databaseConnector.getProductData(barcode, ['openfoodfacts']);
     }
 
     if (!product) {
@@ -179,99 +145,90 @@ exports.getFoodByBarcode = async (req, res) => {
 // @desc    Save food scan (with duplicate handling)
 // @route   POST /api/food/scan
 // @access  Private
-// @desc    Save food scan (with duplicate handling)
-// @route   POST /api/food/scan
-// @access  Private
 exports.saveFoodScan = async (req, res) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.user?.id || req.user?._id;
     if (!userId) {
       return res.status(401).json({ success: false, message: 'Not authorized' });
     }
 
     const { barcode } = req.body;
-    
     if (!barcode) {
       return res.status(400).json({ success: false, message: 'Barcode is required' });
     }
 
-    console.log('Saving scan for barcode:', barcode, 'user:', userId);
+    const scanData = sanitizeScanPayload(req.body, userId);
 
-    // Check if scan already exists for this user and barcode
-    const existingScan = await FoodScan.findOne({ 
-      user: userId, 
-      barcode: barcode 
-    });
-
+    const existingScan = await FoodScan.findOne({ user: userId, barcode });
     if (existingScan) {
-      // Update the existing scan - DON'T include _id in the update
-      const updateData = { ...req.body };
-      delete updateData._id; // Remove _id from update data
-      delete updateData.user; // Don't update user
-      delete updateData.barcode; // Don't update barcode
-      
-      updateData.scannedAt = new Date(); // Update the scan time
-      updateData.scanCount = (existingScan.scanCount || 1) + 1; // Increment scan count
-      
       const updatedScan = await FoodScan.findByIdAndUpdate(
         existingScan._id,
-        { $set: updateData },
+        {
+          $set: {
+            ...scanData,
+            scannedAt: new Date(),
+          },
+          $inc: { scanCount: 1 },
+        },
         { new: true, runValidators: true }
       );
-      
-      console.log('✅ Updated existing scan for barcode:', barcode);
-      return res.json({ 
-        success: true, 
+
+      return res.json({
+        success: true,
         data: updatedScan,
-        message: 'Scan updated successfully'
+        message: 'Scan updated successfully',
       });
     }
 
-    // Create new scan
-    const scanData = {
-      ...req.body,
-      user: userId,
-      scannedAt: new Date(),
-      scanCount: 1
-    };
-    
-    // Remove any _id that might be in the request body
-    delete scanData._id;
-
-    const scan = await FoodScan.create(scanData);
-    console.log('✅ Created new scan for barcode:', barcode);
-    
-    return res.json({ 
-      success: true, 
+    const scan = await FoodScan.create({ ...scanData, scanCount: 1 });
+    return res.json({
+      success: true,
       data: scan,
-      message: 'Scan saved successfully'
+      message: 'Scan saved successfully',
     });
-
   } catch (error) {
     console.error('saveFoodScan error:', error);
-    
-    // Handle duplicate key error gracefully
+
     if (error.code === 11000) {
-      return res.status(400).json({ 
-        success: false, 
+      return res.status(400).json({
+        success: false,
         message: 'Scan already exists',
-        barcode: error.keyValue?.barcode
+        barcode: error.keyValue?.barcode,
       });
     }
-    
-    return res.status(500).json({ 
-      success: false, 
-      message: 'Server error', 
-      error: error.message 
+
+    return res.status(500).json({
+      success: false,
+      message: 'Server error',
+      error: error.message,
     });
   }
 };
 
 exports.getScanHistory = async (req, res) => {
   try {
-    const userId = req.user?.id;
-    const scans = await FoodScan.find({ user: userId }).sort({ scannedAt: -1 }).limit(50);
-    return res.json({ success: true, data: scans });
+    const userId = req.user?.id || req.user?._id;
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = parseInt(req.query.limit, 10) || 50;
+    const skip = (page - 1) * limit;
+
+    const scans = await FoodScan.find({ user: userId })
+      .sort({ scannedAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    const total = await FoodScan.countDocuments({ user: userId });
+
+    return res.json({
+      success: true,
+      data: scans,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
     console.error('getScanHistory error:', error);
     return res.status(500).json({ success: false, message: 'Server error', error: error.message });
@@ -280,7 +237,7 @@ exports.getScanHistory = async (req, res) => {
 
 exports.deleteScan = async (req, res) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.user?.id || req.user?._id;
     const scan = await FoodScan.findOneAndDelete({ _id: req.params.id, user: userId });
     if (!scan) return res.status(404).json({ success: false, message: 'Scan not found' });
     return res.json({ success: true, message: 'Scan deleted' });
@@ -292,15 +249,20 @@ exports.deleteScan = async (req, res) => {
 
 exports.addToFavorites = async (req, res) => {
   try {
-    const userId = req.user?.id;
-    const payload = { ...req.body, user: userId };
-    if (!payload.barcode) return res.status(400).json({ success: false, message: 'Barcode is required' });
-    if (!payload.productName) payload.productName = 'Unknown Product';
+    const userId = req.user?.id || req.user?._id;
+    const payload = sanitizeFavoritePayload(req.body);
+    if (!payload.barcode) {
+      return res.status(400).json({ success: false, message: 'Barcode is required' });
+    }
 
     const fav = await Favorite.findOneAndUpdate(
       { user: userId, barcode: payload.barcode },
-      { $set: payload, $inc: { frequency: 1 }, $setOnInsert: { lastUsed: new Date() } },
-      { upsert: true, new: true }
+      {
+        $set: payload,
+        $inc: { frequency: 1 },
+        $setOnInsert: { user: userId, lastUsed: new Date() },
+      },
+      { upsert: true, new: true, runValidators: true }
     );
     return res.json({ success: true, data: fav });
   } catch (error) {
@@ -311,7 +273,7 @@ exports.addToFavorites = async (req, res) => {
 
 exports.getFavorites = async (req, res) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.user?.id || req.user?._id;
     const favs = await Favorite.find({ user: userId }).sort({ updatedAt: -1 });
     return res.json({ success: true, data: favs });
   } catch (error) {
@@ -322,7 +284,7 @@ exports.getFavorites = async (req, res) => {
 
 exports.removeFromFavorites = async (req, res) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.user?.id || req.user?._id;
     const fav = await Favorite.findOneAndDelete({ user: userId, barcode: req.params.barcode });
     if (!fav) return res.status(404).json({ success: false, message: 'Favorite not found' });
     return res.json({ success: true, message: 'Removed from favorites' });
@@ -334,7 +296,7 @@ exports.removeFromFavorites = async (req, res) => {
 
 exports.updateFavoriteNotes = async (req, res) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.user?.id || req.user?._id;
     const fav = await Favorite.findOneAndUpdate(
       { user: userId, barcode: req.params.barcode },
       { $set: { notes: req.body.notes || '' } },
@@ -348,7 +310,6 @@ exports.updateFavoriteNotes = async (req, res) => {
   }
 };
 
-// Prototype-friendly minimal endpoints used by frontend
 exports.searchFoods = async (req, res) => {
   try {
     const { query } = req.query;
@@ -383,9 +344,17 @@ exports.getFoodsByCategory = async (req, res) => {
 
 exports.getUserStats = async (req, res) => {
   try {
-    const userId = req.user?.id;
-    const total = await FoodScan.countDocuments({ user: userId });
-    return res.json({ success: true, data: { totalScans: total } });
+    const userId = req.user?.id || req.user?._id;
+    const scans = await FoodScan.find({ user: userId });
+    return res.json({
+      success: true,
+      data: {
+        totalScans: scans.length,
+        greenCount: scans.filter((s) => s.classification === 'green').length,
+        yellowCount: scans.filter((s) => s.classification === 'yellow').length,
+        redCount: scans.filter((s) => s.classification === 'red').length,
+      },
+    });
   } catch (error) {
     console.error('getUserStats error:', error);
     return res.status(500).json({ success: false, message: 'Server error', error: error.message });
@@ -394,10 +363,38 @@ exports.getUserStats = async (req, res) => {
 
 exports.getNutritionTrends = async (req, res) => {
   try {
-    return res.json({ success: true, data: [] });
+    const userId = req.user?.id || req.user?._id;
+    const days = parseInt(req.query.days, 10) || 7;
+    const start = new Date();
+    start.setDate(start.getDate() - days);
+
+    const scans = await FoodScan.find({
+      user: userId,
+      scannedAt: { $gte: start },
+    }).sort({ scannedAt: 1 });
+
+    const byDay = {};
+    for (let i = 0; i < days; i++) {
+      const date = new Date();
+      date.setDate(date.getDate() - (days - 1 - i));
+      const key = date.toISOString().split('T')[0];
+      byDay[key] = { date: key, count: 0, green: 0, yellow: 0, red: 0, carbs: 0, sugar: 0 };
+    }
+
+    scans.forEach((scan) => {
+      const key = new Date(scan.scannedAt).toISOString().split('T')[0];
+      if (!byDay[key]) return;
+      byDay[key].count += 1;
+      if (scan.classification && byDay[key][scan.classification] != null) {
+        byDay[key][scan.classification] += 1;
+      }
+      byDay[key].carbs += scan.nutritionalInfo?.totalCarbohydrates || 0;
+      byDay[key].sugar += scan.nutritionalInfo?.sugars?.total || 0;
+    });
+
+    return res.json({ success: true, data: Object.values(byDay) });
   } catch (error) {
     console.error('getNutritionTrends error:', error);
     return res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
 };
-
