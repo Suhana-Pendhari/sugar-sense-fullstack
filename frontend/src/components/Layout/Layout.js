@@ -4,6 +4,7 @@ import Sidebar from './Sidebar';
 import Footer from './Footer';
 import { FaBars, FaBarcode, FaHeart, FaSignOutAlt } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
+import logo from '../../assets/icons/logo.jpg';
 
 const Layout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -56,7 +57,7 @@ const Layout = ({ children }) => {
           </button>
 
           <Link to="/" className="topbar-brand">
-            <span className="topbar-logo">🍎</span>
+            <span className="topbar-logo"><img src={logo} width={50} height={50} alt="logo" /></span>
             <span>SugarSense</span>
           </Link>
 
