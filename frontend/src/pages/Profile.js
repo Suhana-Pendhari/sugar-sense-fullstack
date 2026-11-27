@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FaUser, FaEnvelope, FaHeart, FaCalendarAlt, FaEdit, FaSave, FaDownload } from 'react-icons/fa';
+import { FaUser, FaEnvelope, FaHeart, FaCalendarAlt, FaEdit, FaSave, FaDownload, FaSignOutAlt } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { userService } from '../services/userService';
@@ -8,7 +9,8 @@ import { AGE_GROUP, AGE_GROUP_NOTICE, AGE_RESTRICTION_MESSAGE } from '../utils/c
 import { validators } from '../utils/validators';
 
 const Profile = () => {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, logout } = useAuth();
+  const navigate = useNavigate();
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -136,10 +138,33 @@ const Profile = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '10px',
+                marginBottom: '12px',
               }}
             >
               <FaDownload />
               Export Data
+            </button>
+
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                logout();
+                navigate('/');
+              }}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '10px',
+                backgroundColor: '#FFEBEE',
+                color: '#C62828',
+                border: '1px solid #FFCDD2',
+              }}
+            >
+              <FaSignOutAlt />
+              Logout
             </button>
           </div>
 

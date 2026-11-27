@@ -87,8 +87,10 @@ const Layout = ({ children }) => {
                   className="topbar-logout"
                   onClick={handleLogout}
                   aria-label="Logout"
+                  title="Logout"
                 >
                   <FaSignOutAlt />
+                  <span>Logout</span>
                 </button>
               </>
             ) : (
