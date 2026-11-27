@@ -1,5 +1,27 @@
 const { body, validationResult } = require('express-validator');
 
+const AGE_MIN = 18;
+const AGE_MAX = 80;
+const AGE_RESTRICTION_MESSAGE = 'This age group is not allowed in our website. SugarSense is only designed for ages 18 to 80.';
+
+exports.AGE_MIN = AGE_MIN;
+exports.AGE_MAX = AGE_MAX;
+exports.AGE_RESTRICTION_MESSAGE = AGE_RESTRICTION_MESSAGE;
+
+exports.validateAgeValue = (age, { required = false } = {}) => {
+  if (age === undefined || age === null || age === '') {
+    return required ? 'Age is required' : null;
+  }
+  const parsedAge = typeof age === 'number' ? age : Number(String(age).trim());
+  if (!Number.isInteger(parsedAge)) {
+    return 'Age must be a whole number between 18 and 80';
+  }
+  if (parsedAge < AGE_MIN || parsedAge > AGE_MAX) {
+    return AGE_RESTRICTION_MESSAGE;
+  }
+  return null;
+};
+
 // Validation rules for different operations
 exports.validateRegistration = [
   body('name')
@@ -17,7 +39,11 @@ exports.validateRegistration = [
   
   body('diabetesType')
     .optional()
-    .isIn(['type1', 'type2', 'gestational', 'pre-diabetic', 'caregiver']),
+    .isIn(['type1', 'type2', 'gestational', 'pre-diabetic', 'caregiver', '']),
+
+  body('age')
+    .notEmpty().withMessage('Age is required')
+    .isInt({ min: AGE_MIN, max: AGE_MAX }).withMessage(AGE_RESTRICTION_MESSAGE),
 ];
 
 exports.validateLogin = [
@@ -37,11 +63,11 @@ exports.validateProfileUpdate = [
   
   body('age')
     .optional()
-    .isInt({ min: 0, max: 120 }).withMessage('Age must be between 0 and 120'),
+    .isInt({ min: AGE_MIN, max: AGE_MAX }).withMessage(AGE_RESTRICTION_MESSAGE),
   
   body('diabetesType')
     .optional()
-    .isIn(['type1', 'type2', 'gestational', 'pre-diabetic', 'caregiver']),
+    .isIn(['type1', 'type2', 'gestational', 'pre-diabetic', 'caregiver', '']),
 ];
 
 exports.validateBarcode = [
@@ -66,12 +92,14 @@ exports.validateScan = [
 exports.checkValidation = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
+    const mappedErrors = errors.array().map(err => ({
+      field: err.path || err.param,
+      message: err.msg
+    }));
     return res.status(400).json({
       success: false,
-      errors: errors.array().map(err => ({
-        field: err.param,
-        message: err.msg
-      }))
+      message: mappedErrors[0]?.message || 'Validation error',
+      errors: mappedErrors
     });
   }
   next();

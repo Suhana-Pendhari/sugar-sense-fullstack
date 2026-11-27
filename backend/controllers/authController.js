@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { validationResult } = require('express-validator');
 const User = require('../models/User');
+const { validateAgeValue } = require('../middleware/validationMiddleware');
 
 // Generate JWT Token
 const generateToken = (id) => {
@@ -18,13 +19,23 @@ exports.register = async (req, res) => {
     // Check validation errors
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
+      const errorList = errors.array();
       return res.status(400).json({ 
         success: false, 
-        errors: errors.array() 
+        message: errorList[0]?.msg || 'Validation error',
+        errors: errorList 
       });
     }
 
     const { name, email, password, diabetesType, age } = req.body;
+
+    const ageError = validateAgeValue(age, { required: true });
+    if (ageError) {
+      return res.status(400).json({
+        success: false,
+        message: ageError,
+      });
+    }
 
     // Check if user exists
     let user = await User.findOne({ email });
@@ -41,7 +52,7 @@ exports.register = async (req, res) => {
       email,
       password,
       diabetesType,
-      age,
+      age: Number(age),
     });
 
     // Generate token
@@ -61,6 +72,13 @@ exports.register = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
+    if (error.name === 'ValidationError') {
+      const firstMessage = Object.values(error.errors)[0]?.message || 'Validation error';
+      return res.status(400).json({
+        success: false,
+        message: firstMessage,
+      });
+    }
     res.status(500).json({ 
       success: false, 
       message: 'Server error' 
@@ -174,13 +192,33 @@ exports.logout = async (req, res) => {
 // @access  Private
 exports.updateProfile = async (req, res) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      const errorList = errors.array();
+      return res.status(400).json({
+        success: false,
+        message: errorList[0]?.msg || 'Validation error',
+        errors: errorList,
+      });
+    }
+
     const { name, diabetesType, age, profileImage } = req.body;
+
+    if (age !== undefined) {
+      const ageError = validateAgeValue(age, { required: false });
+      if (ageError) {
+        return res.status(400).json({
+          success: false,
+          message: ageError,
+        });
+      }
+    }
     
     const user = await User.findById(req.user.id);
     
     if (name) user.name = name;
-    if (diabetesType) user.diabetesType = diabetesType;
-    if (age) user.age = age;
+    if (diabetesType !== undefined) user.diabetesType = diabetesType;
+    if (age !== undefined && age !== null && age !== '') user.age = Number(age);
     if (profileImage) user.profileImage = profileImage;
     
     await user.save();
@@ -198,6 +236,13 @@ exports.updateProfile = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
+    if (error.name === 'ValidationError') {
+      const firstMessage = Object.values(error.errors)[0]?.message || 'Validation error';
+      return res.status(400).json({
+        success: false,
+        message: firstMessage,
+      });
+    }
     res.status(500).json({ 
       success: false, 
       message: 'Server error' 

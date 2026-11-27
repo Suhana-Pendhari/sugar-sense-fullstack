@@ -51,7 +51,7 @@ const About = () => {
         >
           <h1 className="hero-title" style={{ marginBottom: '20px' }}>About SugarSense</h1>
           <p style={{ fontSize: '1.2rem', maxWidth: '800px', margin: '0 auto' }}>
-            A Web-Based Dietary Decision Support System for Diabetic Individuals
+            A Web-Based Dietary Decision Support System for Diabetic Adults (Ages 18–80)
           </p>
         </motion.div>
       </section>
@@ -68,7 +68,7 @@ const About = () => {
           <h2 style={{ color: 'var(--primary-color)', marginBottom: '20px' }}>Our Mission</h2>
           <p style={{ fontSize: '1.1rem', lineHeight: '1.8', color: 'var(--text-dark)' }}>
             Diabetes management requires precise dietary control, yet interpreting complex nutritional labels 
-            poses significant challenges for patients. SugarSense addresses this gap by providing instant, 
+            poses significant challenges for patients. Designed exclusively for adults aged 18 to 80 years, SugarSense addresses this gap by providing instant, 
             diabetes-specific guidance through an intuitive traffic-light system, empowering individuals to 
             make confident food choices that support long-term glycemic control.
           </p>

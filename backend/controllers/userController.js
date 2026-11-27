@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const FoodScan = require('../models/FoodScan');
 const Favorite = require('../models/Favorite');
+const { validateAgeValue } = require('../middleware/validationMiddleware');
 
 // @desc    Get user profile
 // @route   GET /api/user/profile
@@ -43,10 +44,20 @@ exports.getProfile = async (req, res) => {
 // @access  Private
 exports.updateProfile = async (req, res) => {
   try {
+    if (req.body.age !== undefined) {
+      const ageError = validateAgeValue(req.body.age, { required: false });
+      if (ageError) {
+        return res.status(400).json({
+          success: false,
+          message: ageError,
+        });
+      }
+    }
+
     const updates = {
       name: req.body.name,
       diabetesType: req.body.diabetesType,
-      age: req.body.age,
+      age: req.body.age !== undefined && req.body.age !== '' ? Number(req.body.age) : undefined,
       profileImage: req.body.profileImage,
     };
     
@@ -67,6 +78,13 @@ exports.updateProfile = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
+    if (error.name === 'ValidationError') {
+      const firstMessage = Object.values(error.errors)[0]?.message || 'Validation error';
+      return res.status(400).json({
+        success: false,
+        message: firstMessage,
+      });
+    }
     res.status(500).json({ 
       success: false, 
       message: 'Server error' 

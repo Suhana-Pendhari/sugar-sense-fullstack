@@ -1,3 +1,5 @@
+import { AGE_GROUP, AGE_RESTRICTION_MESSAGE } from './constants';
+
 export const validators = {
   // Email validation
   email: (email) => {
@@ -42,12 +44,22 @@ export const validators = {
     return '';
   },
 
-  // Age validation
-  age: (age) => {
-    if (!age) return '';
-    const numAge = parseInt(age);
-    if (isNaN(numAge)) return 'Age must be a number';
-    if (numAge < 0 || numAge > 120) return 'Age must be between 0 and 120';
+  // Age validation (strictly 18 to 80)
+  age: (age, { required = false } = {}) => {
+    const trimmed = age === undefined || age === null ? '' : String(age).trim();
+    if (!trimmed) {
+      return required ? 'Age is required (18 to 80)' : '';
+    }
+    const parsed = Number(trimmed);
+    if (Number.isNaN(parsed) || !Number.isFinite(parsed)) {
+      return 'Age must be a number';
+    }
+    if (!Number.isInteger(parsed)) {
+      return 'Age must be a whole number between 18 and 80';
+    }
+    if (parsed < AGE_GROUP.min || parsed > AGE_GROUP.max) {
+      return AGE_RESTRICTION_MESSAGE;
+    }
     return '';
   },
 
@@ -130,6 +142,9 @@ export const validators = {
     
     const confirmError = validators.confirmPassword(data.password, data.confirmPassword);
     if (confirmError) errors.confirmPassword = confirmError;
+
+    const ageError = validators.age(data.age, { required: true });
+    if (ageError) errors.age = ageError;
     
     return {
       isValid: Object.keys(errors).length === 0,
@@ -144,7 +159,7 @@ export const validators = {
     const nameError = validators.name(data.name);
     if (nameError) errors.name = nameError;
     
-    const ageError = validators.age(data.age);
+    const ageError = validators.age(data.age, { required: true });
     if (ageError) errors.age = ageError;
     
     return {

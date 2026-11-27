@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/userController');
 const authMiddleware = require('../middleware/authMiddleware');
+const { validateProfileUpdate, checkValidation } = require('../middleware/validationMiddleware');
 
 // Debug line to check if controller is loaded
 console.log('userController loaded:', userController ? 'Yes' : 'No');
@@ -14,7 +15,7 @@ router.use(authMiddleware);
 
 // User profile routes
 router.get('/profile', userController.getProfile);
-router.put('/profile', userController.updateProfile);
+router.put('/profile', validateProfileUpdate, checkValidation, userController.updateProfile);
 router.delete('/profile', userController.deleteAccount);
 
 // Dietary preferences

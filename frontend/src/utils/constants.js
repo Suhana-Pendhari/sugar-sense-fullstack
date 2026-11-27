@@ -1,3 +1,11 @@
+export const AGE_GROUP = {
+  min: 18,
+  max: 80,
+};
+
+export const AGE_RESTRICTION_MESSAGE = 'This age group is not allowed in our website.';
+export const AGE_GROUP_NOTICE = 'SugarSense is designed exclusively for adults aged 18 to 80.';
+
 export const DIABETES_TYPES = [
   { value: 'type1', label: 'Type 1 Diabetes' },
   { value: 'type2', label: 'Type 2 Diabetes' },

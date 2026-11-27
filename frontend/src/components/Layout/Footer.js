@@ -23,7 +23,7 @@ const Footer = () => {
           <div>
             <h3 style={{ marginBottom: '20px', color: 'white' }}>SugarSense</h3>
             <p style={{ opacity: 0.8, lineHeight: '1.8' }}>
-              Empowering diabetic individuals to make informed food choices through smart technology and nutritional science.
+              Empowering diabetic adults aged 18–80 to make informed food choices through smart technology and nutritional science.
             </p>
             <div style={{ display: 'flex', gap: '15px', marginTop: '20px' }}>
               <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" style={{ color: 'white', opacity: 0.8, transition: 'opacity 0.3s' }}>

@@ -4,6 +4,8 @@ import { FaUser, FaEnvelope, FaHeart, FaCalendarAlt, FaEdit, FaSave, FaDownload 
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import { userService } from '../services/userService';
+import { AGE_GROUP, AGE_GROUP_NOTICE, AGE_RESTRICTION_MESSAGE } from '../utils/constants';
+import { validators } from '../utils/validators';
 
 const Profile = () => {
   const { user, updateUser } = useAuth();
@@ -16,24 +18,44 @@ const Profile = () => {
     dailyCarbLimit: user?.dietaryPreferences?.dailyCarbLimit || 200,
     dailySugarLimit: user?.dietaryPreferences?.dailySugarLimit || 25,
   });
+  const [ageError, setAgeError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
+    if (name === 'age') {
+      setAgeError(value.trim() === '' ? '' : validators.age(value, { required: true }));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const nameValidationError = validators.name(formData.name.trim());
+    if (nameValidationError) {
+      toast.error(nameValidationError);
+      return;
+    }
+
+    const ageValidationError = validators.age(formData.age, { required: true });
+    if (ageValidationError) {
+      setAgeError(ageValidationError);
+      toast.error(ageValidationError);
+      return;
+    }
+
     setLoading(true);
 
     try {
       const response = await userService.updateProfile({
-        name: formData.name,
+        name: formData.name.trim(),
         diabetesType: formData.diabetesType,
-        age: formData.age ? parseInt(formData.age) : undefined,
+        age: parseInt(formData.age, 10),
       });
 
       if (response.success) {
@@ -42,7 +64,7 @@ const Profile = () => {
         setIsEditing(false);
       }
     } catch (error) {
-      toast.error('Error updating profile');
+      toast.error(error.response?.data?.message || 'Error updating profile');
     } finally {
       setLoading(false);
     }
@@ -150,7 +172,7 @@ const Profile = () => {
             </div>
 
             {isEditing ? (
-              <form onSubmit={handleSubmit}>
+              <form onSubmit={handleSubmit} noValidate>
                 <div style={{ marginBottom: '20px' }}>
                   <label style={{
                     display: 'block',
@@ -226,25 +248,43 @@ const Profile = () => {
                 </div>
 
                 <div style={{ marginBottom: '30px' }}>
-                  <label style={{
+                  <label htmlFor="profile-age" style={{
                     display: 'block',
                     marginBottom: '8px',
                     fontWeight: '500',
                   }}>
-                    Age
+                    Age * (18 to 80 years)
                   </label>
                   <input
+                    id="profile-age"
                     type="number"
                     name="age"
                     value={formData.age}
                     onChange={handleChange}
+                    min={AGE_GROUP.min}
+                    max={AGE_GROUP.max}
+                    step="1"
+                    required
+                    aria-invalid={Boolean(ageError)}
                     style={{
                       width: '100%',
                       padding: '12px',
-                      border: '1px solid #ddd',
+                      border: `1px solid ${ageError ? 'var(--danger-color)' : '#ddd'}`,
                       borderRadius: 'var(--border-radius)',
                     }}
                   />
+                  {ageError && (
+                    <p role="alert" style={{
+                      marginTop: '8px',
+                      color: '#C62828',
+                      fontSize: '0.9rem',
+                      fontWeight: '500',
+                    }}>
+                      {ageError === AGE_RESTRICTION_MESSAGE
+                        ? `${AGE_RESTRICTION_MESSAGE} ${AGE_GROUP_NOTICE}`
+                        : ageError}
+                    </p>
+                  )}
                 </div>
 
                 <button

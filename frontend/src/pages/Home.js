@@ -19,7 +19,7 @@ const Home = () => {
     {
       icon: <FaHeartbeat size={40} />,
       title: 'Diabetes-Friendly',
-      description: 'Specially designed for diabetic patients with personalized recommendations',
+      description: 'Specially designed for diabetic adults aged 18 to 80 with personalized recommendations',
     },
     {
       icon: <FaMobileAlt size={40} />,
@@ -67,7 +67,7 @@ const Home = () => {
             Welcome to SugarSense
           </h1>
           <p style={{ fontSize: '1.1rem', marginBottom: '30px', maxWidth: '600px', margin: '0 auto 30px' }}>
-            Your Personal Dietary Decision Support System for Better Diabetes Management
+            Your Personal Dietary Decision Support System for Better Diabetes Management — Designed Exclusively for Adults Aged 18–80
           </p>
           <div className="hero-actions">
             <Link to="/scan" className="btn btn-primary" style={{ backgroundColor: 'white', color: 'var(--primary-color)' }}>
@@ -396,7 +396,7 @@ const Home = () => {
               Ready to Take Control of Your Diet?
             </h2>
             <p style={{ marginBottom: '30px', fontSize: '1.1rem' }}>
-              Join thousands of users managing their diabetes effectively with SugarSense
+              Join adults aged 18 to 80 managing their diabetes effectively with SugarSense
             </p>
             <Link to="/register" className="btn" style={{ 
               backgroundColor: 'white', 

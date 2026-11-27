@@ -28,8 +28,13 @@ const userSchema = new mongoose.Schema({
   },
   age: {
     type: Number,
-    min: 0,
-    max: 120,
+    required: [function() { return this.isNew; }, 'Age is required (18 to 80)'],
+    min: [18, 'This age group is not allowed in our website. Only ages 18 to 80 are allowed.'],
+    max: [80, 'This age group is not allowed in our website. Only ages 18 to 80 are allowed.'],
+    validate: {
+      validator: (value) => value === undefined || value === null || Number.isInteger(value),
+      message: 'Age must be a whole number between 18 and 80',
+    },
   },
   dietaryPreferences: {
     dailyCarbLimit: {

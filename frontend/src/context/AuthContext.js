@@ -40,8 +40,13 @@ export const AuthProvider = ({ children }) => {
       }
       return { success: false, error: response.message || 'Login failed' };
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed');
-      return { success: false, error: err.response?.data?.message };
+      const errorMessage =
+        err.response?.data?.message ||
+        err.response?.data?.errors?.[0]?.msg ||
+        err.response?.data?.errors?.[0]?.message ||
+        'Login failed';
+      setError(errorMessage);
+      return { success: false, error: errorMessage };
     }
   };
 
@@ -58,8 +63,13 @@ export const AuthProvider = ({ children }) => {
       }
       return { success: false, error: response.message || 'Registration failed' };
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed');
-      return { success: false, error: err.response?.data?.message };
+      const errorMessage =
+        err.response?.data?.message ||
+        err.response?.data?.errors?.[0]?.msg ||
+        err.response?.data?.errors?.[0]?.message ||
+        'Registration failed';
+      setError(errorMessage);
+      return { success: false, error: errorMessage };
     }
   };
 
